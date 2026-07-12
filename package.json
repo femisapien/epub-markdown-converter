@@ -1,0 +1,49 @@
+{
+  "name": "epub-markdown-converter",
+  "version": "1.0.0",
+  "description": "Local, zero-cost EPUB to Markdown conversion for Obsidian.",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src tests --ext .ts",
+    "package": "npm test && npm run build && node scripts/package-release.mjs"
+  },
+  "keywords": [
+    "obsidian",
+    "epub",
+    "markdown",
+    "ebook"
+  ],
+  "author": "femisapien_z",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/femisapien/epub-markdown-converter.git"
+  },
+  "bugs": {
+    "url": "https://github.com/femisapien/epub-markdown-converter/issues"
+  },
+  "homepage": "https://github.com/femisapien/epub-markdown-converter#readme",
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "turndown": "^7.2.4",
+    "turndown-plugin-gfm": "^1.0.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@types/node": "^24.10.1",
+    "@types/turndown": "^5.0.6",
+    "esbuild": "^0.27.2",
+    "eslint": "^9.39.2",
+    "globals": "^16.5.0",
+    "happy-dom": "^20.0.11",
+    "obsidian": "latest",
+    "tslib": "^2.8.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.50.1",
+    "vitest": "^4.0.16"
+  }
+}
