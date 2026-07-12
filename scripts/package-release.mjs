@@ -37,6 +37,7 @@ const sourceFiles = [
   "src/types/turndown-plugin-gfm.d.ts",
   "styles.css",
   "tests/epub-converter.test.ts",
+  "tests/command-entrypoints.test.ts",
   "tsconfig.json",
   "versions.json"
 ];

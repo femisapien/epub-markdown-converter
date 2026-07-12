@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 - 2026-07-12
+
+- Keep the conversion command visible even when the active file is not an EPUB.
+- Open a searchable vault-wide EPUB selector when no EPUB is active.
+- Retain the core Obsidian file-explorer context-menu action.
+
 ## 1.0.0 - 2026-07-12
 
 - Initial local EPUB-to-Markdown conversion.

@@ -1,4 +1,5 @@
 import {
+  FuzzySuggestModal,
   Notice,
   Plugin,
   TFile,
@@ -8,9 +9,33 @@ import {
 import type { Menu, TAbstractFile } from "obsidian";
 import { ConfirmDeleteModal } from "./confirm-modal";
 import { convertEpub } from "./epub-converter";
-import { safeVaultName } from "./path-utils";
+import { findEpubFiles, safeVaultName } from "./path-utils";
 import { DEFAULT_SETTINGS, EpubMarkdownSettingTab } from "./settings";
 import type { ConvertedAsset, ConverterSettings } from "./types";
+
+/** Lets the user choose an EPUB when Obsidian has no EPUB as its active file. */
+class EpubFileSuggestModal extends FuzzySuggestModal<TFile> {
+  constructor(
+    app: EpubMarkdownPlugin["app"],
+    private readonly files: TFile[],
+    private readonly onChoose: (file: TFile) => void
+  ) {
+    super(app);
+    this.setPlaceholder("Choose an EPUB to convert…");
+  }
+
+  getItems(): TFile[] {
+    return this.files;
+  }
+
+  getItemText(file: TFile): string {
+    return file.path;
+  }
+
+  onChooseItem(file: TFile): void {
+    this.onChoose(file);
+  }
+}
 
 export default class EpubMarkdownPlugin extends Plugin {
   override settings: ConverterSettings = { ...DEFAULT_SETTINGS };
@@ -22,13 +47,11 @@ export default class EpubMarkdownPlugin extends Plugin {
 
     this.addCommand({
       id: "convert-active-epub-to-markdown",
-      name: "Convert active EPUB to Markdown",
-      checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file || file.extension.toLocaleLowerCase() !== "epub") return false;
-        if (!checking) void this.convertFile(file);
-        return true;
-      }
+      name: "Convert EPUB to Markdown…",
+      // Keep the command visible at all times. EPUB attachments do not always
+      // become Obsidian's active file, and third-party file browsers may not
+      // emit the core workspace file-menu event used below.
+      callback: () => this.chooseAndConvertEpub()
     });
 
     this.registerEvent(
@@ -50,6 +73,23 @@ export default class EpubMarkdownPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+  }
+
+  /** Convert the active EPUB, or open a vault-wide EPUB selector as fallback. */
+  private chooseAndConvertEpub(): void {
+    const activeFile = this.app.workspace.getActiveFile();
+    if (activeFile?.extension.toLocaleLowerCase() === "epub") {
+      void this.convertFile(activeFile);
+      return;
+    }
+
+    const epubFiles = findEpubFiles(this.app.vault.getFiles());
+    if (epubFiles.length === 0) {
+      new Notice("No EPUB files were found in this vault.");
+      return;
+    }
+
+    new EpubFileSuggestModal(this.app, epubFiles, (file) => void this.convertFile(file)).open();
   }
 
   private async convertFile(file: TFile): Promise<void> {

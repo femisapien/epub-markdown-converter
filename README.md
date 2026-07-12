@@ -100,7 +100,7 @@ Copy `main.js`, `manifest.json`, and `styles.css` into the plugin folder shown a
 There are two entry points:
 
 1. In Obsidian's file explorer, right-click any `.epub` file and select **Convert EPUB to Markdown**.
-2. Open an `.epub` file, open the Command Palette, and run **EPUB Markdown Converter: Convert active EPUB to Markdown**.
+2. Open the Command Palette and run **EPUB Markdown Converter: Convert EPUB to Markdown…**. If an EPUB is active, conversion starts immediately; otherwise, choose one from the searchable vault-wide EPUB list.
 
 A persistent notice reports progress. The original EPUB is moved or deleted only after Markdown and all assets have been written successfully.
 

@@ -40,3 +40,16 @@ export function safeVaultName(name: string, fallback: string): string {
 export function yamlString(value: string): string {
   return JSON.stringify(value.replace(/\r?\n/g, " "));
 }
+
+/**
+ * Return every EPUB-like vault file in deterministic path order.
+ *
+ * The structural type keeps this helper independent from Obsidian's runtime,
+ * which makes the filtering rule directly testable while still accepting
+ * Obsidian TFile objects.
+ */
+export function findEpubFiles<T extends { path: string; extension: string }>(files: readonly T[]): T[] {
+  return files
+    .filter((file) => file.extension.toLocaleLowerCase() === "epub")
+    .sort((left, right) => left.path.localeCompare(right.path));
+}

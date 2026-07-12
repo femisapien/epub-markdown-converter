@@ -1,7 +1,7 @@
 {
   "id": "epub-markdown-converter",
   "name": "EPUB Markdown Converter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minAppVersion": "1.5.0",
   "description": "Convert EPUB books locally into one Markdown file with page labels, tables, and extracted assets.",
   "author": "femisapien_z",
