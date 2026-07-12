@@ -7,7 +7,7 @@ const context = await esbuild.context({
   banner: { js: "/* EPUB Markdown Converter - MIT License */" },
   entryPoints: ["src/main.ts"],
   bundle: true,
-  external: ["obsidian", "electron", "@codemirror/*", "@lezer/*"],
+  external: ["obsidian", "electron", "node:*", "@codemirror/*", "@lezer/*"],
   format: "cjs",
   target: "es2018",
   logLevel: "info",

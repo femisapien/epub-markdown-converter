@@ -8,7 +8,8 @@ import {
 } from "obsidian";
 import type { Menu, TAbstractFile } from "obsidian";
 import { ConfirmDeleteModal } from "./confirm-modal";
-import { convertEpub } from "./epub-converter";
+import { convertEpub, convertEpubWithPandoc } from "./epub-converter";
+import { createNodePandocRuntime } from "./node-pandoc-runtime";
 import { findEpubFiles, safeVaultName } from "./path-utils";
 import { DEFAULT_SETTINGS, EpubMarkdownSettingTab } from "./settings";
 import type { ConvertedAsset, ConverterSettings } from "./types";
@@ -106,7 +107,27 @@ export default class EpubMarkdownPlugin extends Plugin {
     const workingNotice = new Notice(`Converting ${file.name} locally…`, 0);
     try {
       const sourceData = await this.app.vault.readBinary(file);
-      const result = await convertEpub(sourceData, file.name, this.settings);
+      const builtInResult = await convertEpub(sourceData, file.name, this.settings);
+      let result = builtInResult;
+      let engine = "built-in";
+      if (this.settings.conversionEngine !== "built-in") {
+        try {
+          result = await convertEpubWithPandoc(
+            sourceData,
+            file.name,
+            builtInResult,
+            this.settings,
+            this.settings.pandocPath,
+            createNodePandocRuntime()
+          );
+          engine = "Pandoc";
+        } catch (error) {
+          if (this.settings.conversionEngine === "pandoc") throw error;
+          const message = error instanceof Error ? error.message : String(error);
+          console.warn("Pandoc conversion unavailable; using built-in engine", error);
+          new Notice(`Pandoc unavailable; using the built-in engine. ${message}`, 8000);
+        }
+      }
       const sourceBase = file.name.replace(/\.epub$/i, "");
       const folderName = safeVaultName(sourceBase, "Converted EPUB");
       const parentPath = file.parent?.path && file.parent.path !== "/" ? file.parent.path : "";
@@ -131,7 +152,7 @@ export default class EpubMarkdownPlugin extends Plugin {
       workingNotice.hide();
       const generated = result.warnings.some((warning) => warning.code === "generated-pages");
       new Notice(
-        `Converted ${file.name}: ${result.pageCount} page labels, ${result.assets.length} assets.${
+        `Converted ${file.name} with ${engine}: ${result.pageCount} page labels, ${result.assets.length} assets.${
           generated ? " Some page labels are generated logical pages; see the Markdown labels." : ""
         }`,
         8000

@@ -1,4 +1,5 @@
 export type SourceAction = "keep" | "move" | "delete";
+export type ConversionEngine = "auto" | "pandoc" | "built-in";
 
 export interface ConverterSettings {
   addHorizontalRules: boolean;
@@ -8,6 +9,8 @@ export interface ConverterSettings {
   overwriteExisting: boolean;
   openAfterConversion: boolean;
   confirmBeforeDelete: boolean;
+  conversionEngine: ConversionEngine;
+  pandocPath: string;
 }
 
 export interface BookMetadata {

@@ -31,6 +31,7 @@ const sourceFiles = [
   "src/confirm-modal.ts",
   "src/epub-converter.ts",
   "src/main.ts",
+  "src/node-pandoc-runtime.ts",
   "src/path-utils.ts",
   "src/settings.ts",
   "src/types.ts",
@@ -38,6 +39,7 @@ const sourceFiles = [
   "styles.css",
   "tests/epub-converter.test.ts",
   "tests/command-entrypoints.test.ts",
+  "tests/pandoc-converter.test.ts",
   "tsconfig.json",
   "versions.json"
 ];

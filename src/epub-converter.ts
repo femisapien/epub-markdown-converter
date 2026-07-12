@@ -339,6 +339,161 @@ function cleanMarkdown(markdown: string): string {
     .trim();
 }
 
+function htmlAttribute(attributes: string, name: string): string | undefined {
+  const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(["'])(.*?)\\1`, "i").exec(attributes);
+  return match?.[2];
+}
+
+/**
+ * Convert Pandoc's EPUB Markdown into the plugin's stable output conventions.
+ *
+ * Pandoc intentionally preserves some figure wrappers as raw HTML. Obsidian can
+ * render that HTML, but normal Markdown images are more portable and make asset
+ * references easier to validate. EPUB page-break spans are also translated into
+ * the same page labels and separators used by the built-in converter.
+ */
+export function normalizePandocMarkdown(
+  source: string,
+  mediaPaths: Map<string, string>,
+  settings: ConverterSettings
+): { markdown: string; pageCount: number } {
+  let markdown = source;
+
+  // Pandoc may emit both Markdown image destinations and raw HTML src values.
+  // Replace the exact paths before converting any raw <img> elements.
+  for (const [pandocPath, outputName] of mediaPaths) {
+    markdown = markdown.split(pandocPath).join(`assets/${outputName}`);
+    markdown = markdown.split(pandocPath.split("/").join("\\")).join(`assets/${outputName}`);
+  }
+
+  markdown = markdown.replace(/<span\b([^>]*)>\s*<\/span>/gi, (complete, attributes: string) => {
+    const role = htmlAttribute(attributes, "role") ?? "";
+    if (!role.split(/\s+/).includes("doc-pagebreak")) return complete;
+    const rawLabel =
+      htmlAttribute(attributes, "aria-label") ??
+      htmlAttribute(attributes, "title") ??
+      htmlAttribute(attributes, "id") ??
+      "";
+    const label = rawLabel.replace(/^page\s+/i, "").trim();
+    return label ? `\n\n${PAGE_TOKEN}${encodeURIComponent(label)}@@\n\n` : "";
+  });
+
+  markdown = markdown.replace(/<img\b([^>]*)\/?\s*>/gi, (_complete, attributes: string) => {
+    const sourcePath = htmlAttribute(attributes, "src") ?? "";
+    if (!sourcePath) return "";
+    const alt = (htmlAttribute(attributes, "alt") ?? "Image").split("[").join("").split("]").join("");
+    return `![${alt}](${sourcePath})`;
+  });
+
+  // Remove Pandoc's now-redundant figure div when it contains only one image.
+  markdown = markdown.replace(/<div\b[^>]*>\s*(!\[[^\n]*\]\([^\n]+\))\s*<\/div>/gi, "$1");
+
+  let generatedPage = 0;
+  const chunks = chunksFromMarkdown(markdown, markdown.includes(PAGE_TOKEN), () => `${++generatedPage} (generated)`);
+  return {
+    markdown: `${chunks.map((chunk) => `${chunk.markdown}\n\n${pageFooter(chunk.label, settings)}`).join("\n\n")}\n`,
+    pageCount: chunks.length
+  };
+}
+
+/** Return Pandoc launch candidates in deterministic preference order. */
+export function pandocExecutableCandidates(
+  configuredPath: string,
+  environment: Record<string, string | undefined>,
+  platform: string
+): string[] {
+  const candidates: string[] = [];
+  if (configuredPath.trim()) candidates.push(configuredPath.trim());
+  if (platform === "win32") {
+    candidates.push("C:\\Program Files\\Pandoc\\pandoc.exe");
+    if (environment.LOCALAPPDATA) candidates.push(`${environment.LOCALAPPDATA}\\Pandoc\\pandoc.exe`);
+  }
+  candidates.push("pandoc");
+  return candidates.filter((candidate, index) => candidates.indexOf(candidate) === index);
+}
+
+export interface PandocRuntime {
+  platform: string;
+  environment: Record<string, string | undefined>;
+  createWorkspace(): Promise<string>;
+  createDirectory(path: string): Promise<void>;
+  writeBinary(path: string, data: ArrayBuffer): Promise<void>;
+  readText(path: string): Promise<string>;
+  run(executable: string, args: string[], cwd: string): Promise<void>;
+  collectMedia(root: string): Promise<Array<{ relativePath: string; mediaType: string; data: ArrayBuffer }>>;
+  cleanup(path: string): Promise<void>;
+}
+
+/** Run the higher-fidelity Pandoc backend through an injected desktop runtime. */
+export async function convertEpubWithPandoc(
+  epubData: ArrayBuffer,
+  sourceName: string,
+  baseResult: ConversionResult,
+  settings: ConverterSettings,
+  configuredPath: string,
+  runtime: PandocRuntime
+): Promise<ConversionResult> {
+  const workspace = await runtime.createWorkspace();
+  try {
+    const candidates = pandocExecutableCandidates(configuredPath, runtime.environment, runtime.platform);
+    let executable: string | undefined;
+    for (const candidate of candidates) {
+      try {
+        await runtime.run(candidate, ["--version"], workspace);
+        executable = candidate;
+        break;
+      } catch {
+        // Continue to the next explicit or automatically discovered location.
+      }
+    }
+    if (!executable) {
+      throw new Error(
+        `Pandoc was not found. Install Pandoc or set its executable path in EPUB Markdown Converter settings (${sourceName}).`
+      );
+    }
+
+    const inputPath = `${workspace}/source.epub`;
+    const outputPath = `${workspace}/book.md`;
+    const mediaRoot = `${workspace}/media`;
+    await runtime.createDirectory(mediaRoot);
+    await runtime.writeBinary(inputPath, epubData);
+    await runtime.run(
+      executable,
+      ["source.epub", "-f", "epub", "-t", "gfm", "--wrap=none", "--extract-media=media", "-o", "book.md"],
+      workspace
+    );
+
+    const media = await runtime.collectMedia(mediaRoot);
+    const assets: ConvertedAsset[] = [];
+    const usedNames = new Set<string>();
+    const mediaPaths = new Map<string, string>();
+    for (const file of media) {
+      const relativePath = normalizeInternalPath(file.relativePath);
+      const outputName = uniqueAssetName(basenameInternal(relativePath), file.mediaType, usedNames);
+      assets.push({ outputName, mediaType: file.mediaType, data: file.data });
+      mediaPaths.set(`media/${relativePath}`, outputName);
+      mediaPaths.set(`${mediaRoot}/${relativePath}`, outputName);
+      mediaPaths.set(`${mediaRoot.split("/").join("\\")}\\${relativePath.split("/").join("\\")}`, outputName);
+    }
+
+    const normalized = normalizePandocMarkdown(await runtime.readText(outputPath), mediaPaths, settings);
+    const metadataPrefix = settings.writeMetadata
+      ? /^---\n[\s\S]*?\n---\n\n/.exec(baseResult.markdown)?.[0] ?? ""
+      : "";
+    const usedSemanticPageNumbers = !normalized.markdown.includes("(generated)");
+    return {
+      markdown: `${metadataPrefix}${normalized.markdown}`,
+      metadata: baseResult.metadata,
+      assets,
+      pageCount: normalized.pageCount,
+      usedSemanticPageNumbers,
+      warnings: baseResult.warnings
+    };
+  } finally {
+    await runtime.cleanup(workspace);
+  }
+}
+
 function chunksFromMarkdown(
   markdown: string,
   hasSemanticMarkers: boolean,

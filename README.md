@@ -1,6 +1,8 @@
 # EPUB Markdown Converter
 
-Convert an EPUB into a single Markdown note and an `assets` folder, entirely inside Obsidian. The plugin uses no artificial intelligence (AI), application programming interface (API), cloud upload, account, Python service, Pandoc installation, or paid subscription.
+Convert an EPUB into a single Markdown note and an `assets` folder, entirely locally. Version 1.1 uses Pandoc as its preferred high-fidelity engine and retains the original JavaScript converter as a fallback. It uses no artificial intelligence (AI), application programming interface (API), cloud upload, account, Python service, or paid subscription.
+
+Pandoc is free and open source. Install it from [pandoc.org](https://pandoc.org/installing.html) for the best handling of complex tables, figures, and real-world EPUB markup. On Windows, the plugin automatically checks the normal Pandoc installation paths; a custom executable path can also be set in the plugin settings.
 
 ## What it creates
 
@@ -78,7 +80,7 @@ The complete guide—including latest versus frozen releases, updates, reinstall
 
 ### Ready-built release
 
-1. Download `epub-markdown-converter-1.0.0.zip` (the ZIP without `-source`).
+1. Download `epub-markdown-converter-1.1.0.zip` (the ZIP without `-source`).
 2. Extract it into `<your-vault>/.obsidian/plugins/epub-markdown-converter/`.
 3. Confirm that the folder directly contains `main.js`, `manifest.json`, and `styles.css`.
 4. In Obsidian, open **Settings → Community plugins**, reload installed plugins if needed, and enable **EPUB Markdown Converter**.
@@ -104,10 +106,14 @@ There are two entry points:
 
 A persistent notice reports progress. The original EPUB is moved or deleted only after Markdown and all assets have been written successfully.
 
+For best results, leave **Conversion engine** set to **Auto (Pandoc preferred)**. The completion notice identifies which engine produced the file.
+
 ## Settings
 
 | Setting | Default | Behavior |
 | --- | --- | --- |
+| Conversion engine | Auto | Prefers Pandoc and falls back to the built-in converter; either engine can be forced explicitly. |
+| Pandoc executable path | Automatic | Optionally specifies the full Pandoc executable path when automatic detection is insufficient. |
 | Page separators | On | Adds `---` after every page label. |
 | Page-label style | Plain text | Writes labels as plain text, bold text, or an HTML comment. |
 | Original EPUB after conversion | Move | Keeps the file where it is, moves it into the root folder, or deletes it after success. |
@@ -144,6 +150,7 @@ The fourth case satisfies navigation and separation without falsely presenting g
 - An image-only/scanned EPUB has no hidden text to extract. Its page images are preserved, but this version does not run OCR on them. Adding browser-based OCR would greatly increase plugin size and can be materially less accurate than the original EPUB text.
 - Complex CSS layouts cannot be represented exactly in Markdown. The converter prioritizes semantic reading order and content.
 - Markdown has no native row-span or column-span syntax. Simple tables become Markdown tables; unusually complex tables may be simplified by the HTML-to-Markdown engine.
+- The built-in fallback is less reliable than Pandoc for XHTML parsed as XML, especially for complex tables and figures. Prefer Pandoc for production conversions.
 - Remote images remain remote links; embedded and packaged images are copied locally.
 - EPUBs vary widely. Malformed package XML, missing spine resources, or nonstandard encryption may produce an actionable error instead of partial invented content.
 
@@ -154,13 +161,13 @@ The fourth case satisfies navigation and separation without falsely presenting g
 - File uploads: none.
 - Telemetry: none.
 - Recurring cost: none.
-- External executables: none.
+- External executables: Pandoc when the preferred or required engine is selected; no executable is used by the built-in fallback.
 
-The only files read or changed are the selected EPUB and the generated paths in the vault.
+Pandoc receives the selected EPUB through a temporary local directory, writes Markdown and referenced media there, and the plugin removes that directory after importing the results into the vault. No conversion content is transmitted over the network.
 
 ## Development and tests
 
-The conversion engine is isolated in `src/epub-converter.ts`. Automated tests build synthetic EPUB 3 containers in memory and verify:
+The conversion engines are isolated in `src/epub-converter.ts` and `src/node-pandoc-runtime.ts`. Automated tests build synthetic EPUB 3 containers and Pandoc-output fixtures in memory and verify:
 
 - semantic page-list labels and generated fallback labels;
 - Markdown tables;
@@ -168,6 +175,9 @@ The conversion engine is isolated in `src/epub-converter.ts`. Automated tests bu
 - preservation of unreferenced package images;
 - inline SVG chart extraction;
 - page separator behavior.
+- Pandoc chart normalization and media-path rewriting;
+- Pandoc executable discovery and fallback;
+- temporary workspace cleanup.
 
 Useful commands:
 
@@ -182,7 +192,7 @@ npm run package   # test/build and make an installable ZIP
 
 1. Replace the author fields if the public author identity or URL should differ.
 2. Push the repository to GitHub.
-3. Tag the release with the exact manifest version, for example `1.0.0` (no leading `v`).
+3. Tag the release with the exact manifest version, for example `1.1.0` (no leading `v`).
 4. Attach `main.js`, `manifest.json`, and `styles.css` to the GitHub release. The included workflow does this automatically.
 5. Submit the repository through Obsidian's official plugin-submission process.
 

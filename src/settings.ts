@@ -10,7 +10,9 @@ export const DEFAULT_SETTINGS: ConverterSettings = {
   writeMetadata: true,
   overwriteExisting: false,
   openAfterConversion: true,
-  confirmBeforeDelete: true
+  confirmBeforeDelete: true,
+  conversionEngine: "auto",
+  pandocPath: ""
 };
 
 export class EpubMarkdownSettingTab extends PluginSettingTab {
@@ -24,8 +26,39 @@ export class EpubMarkdownSettingTab extends PluginSettingTab {
     containerEl.createEl("h2", { text: "EPUB Markdown Converter" });
     containerEl.createEl("p", {
       cls: "epub-md-settings-intro",
-      text: "Conversion runs entirely inside Obsidian. No API key, upload, external executable, or paid service is used."
+      text: "Conversion is local and uses Pandoc for higher-fidelity tables and figures when available. The built-in engine remains available as a fallback."
     });
+
+    new Setting(containerEl)
+      .setName("Conversion engine")
+      .setDesc("Auto prefers Pandoc and falls back to the built-in engine. Pandoc produces substantially better tables and figure placement for complex EPUBs.")
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("auto", "Auto (Pandoc preferred)")
+          .addOption("pandoc", "Pandoc only")
+          .addOption("built-in", "Built-in only")
+          .setValue(this.plugin.settings.conversionEngine)
+          .onChange(async (value) => {
+            this.plugin.settings.conversionEngine = value as ConverterSettings["conversionEngine"];
+            await this.plugin.saveSettings();
+            this.display();
+          })
+      );
+
+    if (this.plugin.settings.conversionEngine !== "built-in") {
+      new Setting(containerEl)
+        .setName("Pandoc executable path")
+        .setDesc("Optional. Leave blank for automatic detection, or enter the full path to pandoc.exe.")
+        .addText((text) =>
+          text
+            .setPlaceholder("C:\\Program Files\\Pandoc\\pandoc.exe")
+            .setValue(this.plugin.settings.pandocPath)
+            .onChange(async (value) => {
+              this.plugin.settings.pandocPath = value.trim();
+              await this.plugin.saveSettings();
+            })
+        );
+    }
 
     new Setting(containerEl)
       .setName("Page separators")

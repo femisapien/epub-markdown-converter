@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 - 2026-07-12
+
+- Add a Pandoc-first desktop conversion engine for substantially better table and figure fidelity.
+- Automatically detect Pandoc on Windows or accept a configured executable path.
+- Retain the built-in JavaScript converter as an automatic or explicitly selectable fallback.
+- Normalize Pandoc media paths into the generated `assets` folder and convert raw chart HTML into Markdown images.
+- Convert Pandoc EPUB page-break spans into the plugin's existing page labels and optional separators.
+- Add regression coverage for charts, tables, executable discovery, media collection, metadata, and cleanup.
+
 ## 1.0.1 - 2026-07-12
 
 - Keep the conversion command visible even when the active file is not an EPUB.

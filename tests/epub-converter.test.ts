@@ -11,7 +11,9 @@ const TEST_SETTINGS: ConverterSettings = {
   writeMetadata: true,
   overwriteExisting: false,
   openAfterConversion: true,
-  confirmBeforeDelete: true
+  confirmBeforeDelete: true,
+  conversionEngine: "built-in",
+  pandocPath: ""
 };
 
 async function makeEpub(options: { semanticPages: boolean }): Promise<ArrayBuffer> {
