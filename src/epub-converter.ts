@@ -345,6 +345,47 @@ function htmlAttribute(attributes: string, name: string): string | undefined {
 }
 
 /**
+ * Move page tokens out of Markdown blocks before chunking.
+ *
+ * Pandoc uses --wrap=none, so prose paragraphs, headings, list items, and table
+ * rows each occupy one physical line. Moving a token to a line boundary keeps
+ * the complete Markdown block intact. List items always move forward as a
+ * whole; other blocks move to the nearer boundary to minimize pagination drift.
+ */
+function relocatePandocPageTokens(markdown: string): string {
+  return markdown
+    .split("\n")
+    .map((line) => {
+      const pattern = /@@EPUB_PAGE:[^@]*@@/g;
+      const markers: Array<{ token: string; index: number }> = [];
+      let match: RegExpExecArray | null;
+      while ((match = pattern.exec(line)) !== null) markers.push({ token: match[0], index: match.index });
+      if (!markers.length) return line;
+
+      let content = line.replace(/@@EPUB_PAGE:[^@]*@@/g, "");
+      const listPrefix = /^(\s*)(\d+)\.\s+/.exec(content);
+      if (listPrefix) {
+        const prefix = listPrefix[0];
+        const number = listPrefix[2] ?? "";
+        const remainder = content.slice(prefix.length);
+        // Some publisher XHTML repeats the visible numeral immediately after
+        // the semantic page marker (for example `7. <marker>7**Title**`).
+        content = remainder.startsWith(`${number}**`) ? `${prefix}${remainder.slice(number.length)}` : content;
+        return `${markers.map((marker) => marker.token).join("\n")}\n${content}`;
+      }
+
+      const markerText = markers.map((marker) => marker.token).join("\n");
+      const firstIndex = markers[0]?.index ?? 0;
+      const finalMarker = markers[markers.length - 1];
+      const finalEnd = finalMarker ? finalMarker.index + finalMarker.token.length : firstIndex;
+      const placeBefore = markers.length > 1 || firstIndex <= line.length - finalEnd;
+      if (!content) return markerText;
+      return placeBefore ? `${markerText}\n${content}` : `${content}\n${markerText}`;
+    })
+    .join("\n");
+}
+
+/**
  * Convert Pandoc's EPUB Markdown into the plugin's stable output conventions.
  *
  * Pandoc intentionally preserves some figure wrappers as raw HTML. Obsidian can
@@ -375,8 +416,10 @@ export function normalizePandocMarkdown(
       htmlAttribute(attributes, "id") ??
       "";
     const label = rawLabel.replace(/^page\s+/i, "").trim();
-    return label ? `\n\n${PAGE_TOKEN}${encodeURIComponent(label)}@@\n\n` : "";
+    return label ? `${PAGE_TOKEN}${encodeURIComponent(label)}@@` : "";
   });
+
+  markdown = relocatePandocPageTokens(markdown);
 
   markdown = markdown.replace(/<img\b([^>]*)\/?\s*>/gi, (_complete, attributes: string) => {
     const sourcePath = htmlAttribute(attributes, "src") ?? "";
@@ -516,6 +559,11 @@ function chunksFromMarkdown(
         markdown: content,
         semantic: currentLabel !== undefined
       });
+    } else if (currentLabel !== undefined) {
+      // Consecutive page markers represent blank or collapsed print pages.
+      // Preserve their labels instead of silently assigning all content to the
+      // final marker in the sequence.
+      chunks.push({ label: currentLabel, markdown: "", semantic: true });
     }
     currentLabel = decodeURIComponent(match[1] ?? "").trim() || nextGeneratedLabel();
     cursor = tokenPattern.lastIndex;

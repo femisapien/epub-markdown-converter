@@ -163,4 +163,50 @@ describe("Pandoc Markdown normalization", () => {
     expect(result.metadata).toEqual(baseResult.metadata);
     expect(cleaned).toBe(true);
   });
+
+  it("moves an inline page marker outside its paragraph instead of splitting a sentence", () => {
+    const result = epubConverter.normalizePandocMarkdown(
+      `The intense style we recognize as uniquely van <span aria-label="page 199" role="doc-pagebreak"></span>Gogh’s did not arrive fully formed.
+
+It emerged slowly through incremental change.`,
+      new Map(),
+      SETTINGS
+    );
+
+    expect(result.markdown).toContain(
+      "The intense style we recognize as uniquely van Gogh’s did not arrive fully formed."
+    );
+    expect(result.markdown).not.toContain("uniquely van\n\nPage");
+    expect(result.markdown).not.toMatch(/Page 199[\s\S]{0,20}Gogh’s/);
+  });
+
+  it("keeps numbered list items intact when page markers occur after their prefixes", () => {
+    const result = epubConverter.normalizePandocMarkdown(
+      `1.  **Become a collector.** First item.
+2.  **Spot the difference.** Second item.
+3.  <span aria-label="page 202" role="doc-pagebreak"></span>**Think in blueprints.** Third item.
+4.  **Don’t mimic, evolve.** Fourth item.
+7.  <span aria-label="page 203" role="doc-pagebreak"></span>7**Take the risk out of risk taking.** Seventh item.
+8.  **Distrust comfort.** Eighth item.`,
+      new Map(),
+      SETTINGS
+    );
+
+    expect(result.markdown).toContain("3.  **Think in blueprints.** Third item.");
+    expect(result.markdown).toContain("7.  **Take the risk out of risk taking.** Seventh item.");
+    expect(result.markdown).not.toMatch(/^3\.\s*$/m);
+    expect(result.markdown).not.toMatch(/^7\.\s*$/m);
+  });
+
+  it("retains consecutive page labels attached to one heading", () => {
+    const result = epubConverter.normalizePandocMarkdown(
+      `# <span aria-label="page vi" role="doc-pagebreak"></span><span aria-label="page vii" role="doc-pagebreak"></span>Introduction`,
+      new Map(),
+      SETTINGS
+    );
+
+    expect(result.markdown).toContain("Page vi");
+    expect(result.markdown).toContain("Page vii");
+    expect(result.markdown).toContain("# Introduction");
+  });
 });

@@ -80,7 +80,7 @@ The complete guide—including latest versus frozen releases, updates, reinstall
 
 ### Ready-built release
 
-1. Download `epub-markdown-converter-1.1.0.zip` (the ZIP without `-source`).
+1. Download `epub-markdown-converter-1.1.1.zip` (the ZIP without `-source`).
 2. Extract it into `<your-vault>/.obsidian/plugins/epub-markdown-converter/`.
 3. Confirm that the folder directly contains `main.js`, `manifest.json`, and `styles.css`.
 4. In Obsidian, open **Settings → Community plugins**, reload installed plugins if needed, and enable **EPUB Markdown Converter**.
@@ -192,7 +192,7 @@ npm run package   # test/build and make an installable ZIP
 
 1. Replace the author fields if the public author identity or URL should differ.
 2. Push the repository to GitHub.
-3. Tag the release with the exact manifest version, for example `1.1.0` (no leading `v`).
+3. Tag the release with the exact manifest version, for example `1.1.1` (no leading `v`).
 4. Attach `main.js`, `manifest.json`, and `styles.css` to the GitHub release. The included workflow does this automatically.
 5. Submit the repository through Obsidian's official plugin-submission process.
 
